@@ -89,6 +89,13 @@ class VectorDatabase:
             count = cur.fetchone()[0]
         return count
     
+    def has_documents(self) -> bool:
+        """Check if database has any documents"""
+        with self.conn.cursor() as cur:
+            cur.execute("SELECT COUNT(*) FROM documents;")
+            count = cur.fetchone()[0]
+        return count > 0
+
     def close(self):
         """Close database connection"""
         self.conn.close()

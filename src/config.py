@@ -37,4 +37,18 @@ class Config:
     
     })
 
+     # Question Style Classification
+    QUESTION_STYLES: Dict[str, str] = field(default_factory=lambda: {
+        "step_by_step": "Requests a detailed, sequential explanation of a process or concept",
+        "definition": "Asks for the meaning or explanation of a specific term or concept",
+        "real_life_example": "Requests practical, real-world examples or applications",
+        "comparison": "Asks to compare and contrast different concepts, tools, or approaches",
+        "advantages_disadvantages": "Requests the pros and cons or benefits and drawbacks",
+        "how_to": "Asks for instructions on how to accomplish a specific task",
+        "why_explanation": "Requests the reasoning or causes behind a phenomenon",
+        "technical_detail": "Asks for specific technical specifications or implementation details",
+        "best_practices": "Requests recommended approaches or guidelines",
+        "other": "Doesn't fit into any of the defined categories"
+    })
+
 config = Config()

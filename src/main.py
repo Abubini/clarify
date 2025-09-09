@@ -3,6 +3,8 @@ import os
 import sys
 from typing import List
 from langchain_core.documents import Document
+from src.retrieval.document_retriever import DocumentRetriever
+from src.retrieval.question_interpreter import QuestionInterpreter
 from src.data_processing.loader import get_supported_formats
 from src.data_processing import (
     load_document, chunk_documents, 
@@ -106,9 +108,70 @@ def show_database_stats():
     
     db.close()
 
+def chat_mode():
+    """Interactive chat mode for question interpretation, retrieval, and validation"""
+    interpreter = QuestionInterpreter()
+    retriever = DocumentRetriever()
+    
+    print("\n💬 Chat Mode - Question Interpretation, Retrieval & Validation")
+    print("   Type your question and press Enter to analyze, retrieve and validate documents")
+    print("   Type 'quit', 'exit', or 'q' to return to main menu")
+    print("   " + "="*70)
+    
+    while True:
+        try:
+            question = input("\n🤔 Your question: ").strip()
+            
+            if question.lower() in ['quit', 'exit', 'q']:
+                print("👋 Exiting chat mode...")
+                break
+            
+            if not question:
+                continue
+            
+            # Step 1: Interpret the question
+            print("🔍 Analyzing question...")
+            style, similar_questions = interpreter.interpret_question(question)
+            
+            # Include the original question in the retrieval
+            all_questions = [question] + similar_questions
+            
+            # Display interpretation results
+            print(f"\n✅ Interpretation complete!")
+            print(f"   📋 Style: {style}")
+            print(f"   🔄 Generated {len(similar_questions)} similar questions")
+            
+            # Step 2: Retrieve, validate and rerank documents with 3-attempt validation
+            retrieved_docs, is_valid = retriever.retrieve_validate_rerank(all_questions)
+            
+            if is_valid and retrieved_docs:
+                print(f"\n📚 Retrieved and validated {len(retrieved_docs)} relevant documents:")
+                print("   " + "-" * 60)
+                
+                for i, doc in enumerate(retrieved_docs, 1):
+                    print(f"   {i}. Domain: {doc['domain']}")
+                    print(f"      Source: {doc['source_file']}")
+                    print(f"      Similarity: {doc['similarity']:.4f}")
+                    print(f"      Content preview: {doc['content'][:80]}...")
+                    print()
+            elif not is_valid:
+                print("\n❌ Your documents are not good enough for this question.")
+                print("   Please try a different question or add more relevant documents to the database.")
+            else:
+                print("❌ No relevant documents found!")
+                
+        except KeyboardInterrupt:
+            print("\n👋 Exiting chat mode...")
+            retriever.close()
+            break
+        except Exception as e:
+            print(f"❌ Error during processing: {e}")
+        # finally:
+        #     retriever.close()
+
 def main():
     parser = argparse.ArgumentParser(
-        description="CLI RAG AI - Document Processing",
+        description="CLI RAG AI - Document Processing, Question Interpretation & Retrieval",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
@@ -116,6 +179,7 @@ Examples:
   python src/main.py process ./documents/          # Process a directory
   python src/main.py clear                         # Clear all data
   python src/main.py stats                         # Show database statistics
+  python src/main.py chat                          # Enter question interpretation & retrieval mode
         """
     )
     
@@ -132,6 +196,9 @@ Examples:
     
     # Stats command
     subparsers.add_parser('stats', help='Show database statistics')
+    
+    # Chat command
+    subparsers.add_parser('chat', help='Enter question interpretation & retrieval mode')
     
     args = parser.parse_args()
     
@@ -152,6 +219,9 @@ Examples:
     
     elif args.command == 'stats':
         show_database_stats()
+    
+    elif args.command == 'chat':
+        chat_mode()
 
 if __name__ == "__main__":
     main()
