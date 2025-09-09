@@ -25,6 +25,7 @@ MANIFEST
 .env
 .env.local
 .env.production
+.venv
 
 # Data and storage
 data/
