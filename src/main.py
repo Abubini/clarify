@@ -3,6 +3,7 @@ import os
 import sys
 from typing import List
 from langchain_core.documents import Document
+from src.generation.answer_generator import AnswerGenerator
 from src.retrieval.document_retriever import DocumentRetriever
 from src.retrieval.question_interpreter import QuestionInterpreter
 from src.data_processing.loader import get_supported_formats
@@ -109,14 +110,15 @@ def show_database_stats():
     db.close()
 
 def chat_mode():
-    """Interactive chat mode for question interpretation, retrieval, and validation"""
+    """Interactive chat mode for complete RAG pipeline"""
     interpreter = QuestionInterpreter()
     retriever = DocumentRetriever()
+    generator = AnswerGenerator()
     
-    print("\n💬 Chat Mode - Question Interpretation, Retrieval & Validation")
-    print("   Type your question and press Enter to analyze, retrieve and validate documents")
+    print("\n💬 Chat Mode - Complete RAG Pipeline")
+    print("   Type your question and press Enter to get answers")
     print("   Type 'quit', 'exit', or 'q' to return to main menu")
-    print("   " + "="*70)
+    print("   " + "="*60)
     
     while True:
         try:
@@ -137,28 +139,36 @@ def chat_mode():
             all_questions = [question] + similar_questions
             
             # Display interpretation results
-            print(f"\n✅ Interpretation complete!")
             print(f"   📋 Style: {style}")
             print(f"   🔄 Generated {len(similar_questions)} similar questions")
             
-            # Step 2: Retrieve, validate and rerank documents with 3-attempt validation
-            retrieved_docs, is_valid = retriever.retrieve_validate_rerank(all_questions)
+            # Step 2: Retrieve, validate and rerank documents
+            # Pass both all_questions (for retrieval) and the original question (for validation)
+            retrieved_docs, is_valid = retriever.retrieve_validate_rerank(
+                all_questions, question  # Added original_question parameter
+            )
             
-            if is_valid and retrieved_docs:
-                print(f"\n📚 Retrieved and validated {len(retrieved_docs)} relevant documents:")
-                print("   " + "-" * 60)
-                
-                for i, doc in enumerate(retrieved_docs, 1):
-                    print(f"   {i}. Domain: {doc['domain']}")
-                    print(f"      Source: {doc['source_file']}")
-                    print(f"      Similarity: {doc['similarity']:.4f}")
-                    print(f"      Content preview: {doc['content'][:80]}...")
-                    print()
-            elif not is_valid:
-                print("\n❌ Your documents are not good enough for this question.")
+            if not is_valid:
+                print("\n❌ Not enough context for this question.")
                 print("   Please try a different question or add more relevant documents to the database.")
-            else:
-                print("❌ No relevant documents found!")
+                continue
+            
+            # Determine the most common domain from retrieved documents
+            domain_count = {}
+            for doc in retrieved_docs:
+                domain_count[doc['domain']] = domain_count.get(doc['domain'], 0) + 1
+            
+            primary_domain = max(domain_count.items(), key=lambda x: x[1])[0] if domain_count else "other"
+            print(f"   🏷️  Primary domain: {primary_domain}")
+            
+            # Step 3: Generate answer
+            answer = generator.generate_answer_pipeline(question, retrieved_docs, primary_domain, style)
+            
+            # Display the answer
+            print(f"\n🤖 Answer:")
+            print("   " + "="*50)
+            print(answer)
+            print("   " + "="*50)
                 
         except KeyboardInterrupt:
             print("\n👋 Exiting chat mode...")
