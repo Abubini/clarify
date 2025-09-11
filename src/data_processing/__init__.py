@@ -13,5 +13,5 @@ __all__ = [
     'get_supported_formats',
     'chunk_documents',
     'DomainClassifier',
-    'VectorDatabase'
+    'VectorDatabase',
 ]
